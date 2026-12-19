@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CocoTrail — Digital Forensics Mystery Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#F8F4EC',
+            parchment: '#EFE8DA',
+            desk: '#2C241E',
+            cocoa: '#4A3728',
+            cocoaLight: '#6F5642',
+            amberStamp: '#B46927',
+            sage: '#3D6B4C',
+            crimson: '#9E3A32',
+            ink: '#241C16',
+            rule: '#DDD2BF'
+          },
+          fontFamily: {
+            serif: ['Merriweather', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #EFE8DA;
+      background-image:
+        radial-gradient(rgba(74, 55, 40, 0.04) 1px, transparent 0);
+      background-size: 20px 20px;
+      color: #241C16;
+    }
+    .paper-card {
+      background: #F8F4EC;
+      border: 1px solid #DDD2BF;
+      box-shadow: 0 8px 24px -10px rgba(44, 36, 30, 0.16), 0 1px 2px rgba(44, 36, 30, 0.08);
+    }
+    .stamp-badge {
+      display: inline-block;
+      border: 2.5px solid #9E3A32;
+      color: #9E3A32;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      transform: rotate(-4deg);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .stamp-solved {
+      border-color: #3D6B4C;
+      color: #3D6B4C;
+      box-shadow: inset 0 0 0 1px rgba(61, 107, 76, 0.25);
+    }
+    .stamp-slam {
+      animation: stampSlam 0.36s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+    }
+    @keyframes stampSlam {
+      0% { opacity: 0; transform: scale(2.1) rotate(-14deg); }
+      65% { opacity: 1; transform: scale(0.92) rotate(-3deg); }
+      100% { opacity: 1; transform: scale(1) rotate(-4deg); }
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      .paper-card { box-shadow: none !important; border: 1px solid #ccc !important; }
+    }
+  </style>
+</head>
+<body class="font-sans min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="no-print sticky top-0 z-30 bg-desk/95 backdrop-blur border-b border-cocoa/60 text-paper">
+    <div class="max-w-6xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
+      <button onclick="navigate('home')" class="flex items-center gap-2.5 text-left group">
+        <div class="w-9 h-9 rounded-xl bg-amberStamp/20 border border-amberStamp/50 flex items-center justify-center text-lg">
+          🕵️
+        </div>
+        <div class="leading-tight">
+          <div class="font-serif font-bold text-base sm:text-lg tracking-tight group-hover:text-amber-200 transition">CocoTrail</div>
+          <div class="flex items-center gap-1.5 text-[10px] text-paper/70">
+            <span id="cloud-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="cloud-status-text">Local Mode</span>
+          </div>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="mode-toggle-btn" onclick="toggleGameMode()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-cocoa/70 hover:bg-cocoa text-paper text-xs font-semibold transition border border-cocoaLight/30" title="Switch Story vs Pro CTF Mode">
+          <span id="mode-label">Story Mode</span>
+        </button>
+
+        <div id="ctf-timer-pill" class="hidden px-2.5 py-1.5 rounded-xl bg-amberStamp/25 border border-amberStamp/50 text-amber-200 font-mono text-xs font-bold">
+          00:00
+        </div>
+
+        <button onclick="openLeaderboard()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-cocoa/70 hover:bg-cocoa text-paper text-xs font-medium flex items-center gap-1 transition" title="Global Leaderboard">
+          <span>🏆</span>
+          <span class="hidden md:inline">Ranks</span>
+        </button>
+
+        <button onclick="toggleSuspectBoard()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-cocoa/70 hover:bg-cocoa text-paper text-xs font-medium flex items-center gap-1 transition" title="Suspect & Evidence Board">
+          <span>📋</span>
+          <span class="hidden md:inline">Board</span>
+          <span id="pinned-count-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amberStamp text-paper text-[10px] font-bold">0</span>
+        </button>
+
+        <button onclick="toggleNotes()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-cocoa/70 hover:bg-cocoa text-paper text-xs font-medium flex items-center gap-1 transition" title="Case Notes">
+          <span>📝</span>
+          <span class="hidden sm:inline">Notes</span>
+        </button>
+
+        <button id="sound-toggle-btn" onclick="toggleSound()" class="p-2 rounded-xl bg-cocoa/70 hover:bg-cocoa text-paper transition" title="Toggle Sound">
+          <span id="sound-icon">🔇</span>
+        </button>
+
+        <button id="auth-btn" onclick="openAuthModal()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amberStamp hover:bg-amber-600 text-paper text-xs font-semibold transition">
+          Sign In
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main id="app" class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 py-6 sm:py-8"></main>
+
+  <!-- Toast -->
+  <div id="toast" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-desk text-paper text-xs sm:text-sm font-medium shadow-xl border border-cocoaLight/40 opacity-0 pointer-events-none transition-all duration-200"></div>
+
+  <!-- Suspect & Evidence Board Drawer -->
+  <aside id="suspects-drawer" class="no-print fixed inset-y-0 left-0 z-40 w-full max-w-md bg-paper border-r border-rule shadow-2xl transform -translate-x-full transition-transform duration-200 flex flex-col">
+    <div class="p-4 bg-parchment border-b border-rule flex items-center justify-between">
+      <div>
+        <h2 class="font-serif font-bold text-ink text-base">Suspect & Evidence Board</h2>
+        <p class="text-xs text-cocoaLight">Flag suspects & review pinned clues</p>
+      </div>
+      <button onclick="toggleSuspectBoard()" class="p-2 rounded-xl hover:bg-rule/60 text-ink">✕</button>
+    </div>
+    <div id="suspects-drawer-body" class="p-4 flex-1 overflow-y-auto space-y-5"></div>
+  </aside>
+  <div id="suspects-backdrop" onclick="toggleSuspectBoard()" class="no-print fixed inset-0 z-30 bg-desk/35 hidden"></div>
+
+  <!-- Case Notes Drawer -->
+  <aside id="notes-drawer" class="no-print fixed inset-y-0 right-0 z-40 w-full max-w-sm bg-paper border-l border-rule shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col">
+    <div class="p-4 bg-parchment border-b border-rule flex items-center justify-between">
+      <div>
+        <h2 class="font-serif font-bold text-ink text-base">Case Notes Scratchpad</h2>
+        <p id="notes-status" class="text-xs text-cocoaLight">Auto-saves to notebook & cloud</p>
+      </div>
+      <button onclick="toggleNotes()" class="p-2 rounded-xl hover:bg-rule/60 text-ink">✕</button>
+    </div>
+    <div class="p-4 flex-1 flex flex-col gap-3">
+      <textarea id="case-notes-input" oninput="handleNotesInput(this.value)" placeholder="Jot down suspicious IPs, emails, timestamps, or theories..." class="flex-1 w-full p-3 rounded-xl border border-rule bg-white/90 text-sm text-ink font-mono resize-none focus:outline-none focus:ring-2 focus:ring-amberStamp/40"></textarea>
+      <button onclick="clearCaseNotes()" class="py-2 rounded-xl border border-rule bg-parchment hover:bg-rule/70 text-xs font-semibold text-ink">Clear Scratchpad</button>
+    </div>
+  </aside>
+  <div id="notes-backdrop" onclick="toggleNotes()" class="no-print fixed inset-0 z-30 bg-desk/35 hidden"></div>
+
+  <!-- Auth / Account Modal -->
+  <div id="auth-modal" class="no-print fixed inset-0 z-50 bg-desk/50 hidden items-center justify-center p-4">
+    <div class="paper-card rounded-2xl max-w-sm w-full p-6 space-y-4 fade-in">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="font-serif font-bold text-xl text-ink">Detective Account</h3>
+          <p class="text-xs text-cocoaLight mt-0.5">Sync progress, notes & leaderboard scores</p>
+        </div>
+        <button onclick="closeAuthModal()" class="text-cocoaLight hover:text-ink">✕</button>
+      </div>
+      <div id="auth-modal-body" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div id="leaderboard-modal" class="no-print fixed inset-0 z-50 bg-desk/50 hidden items-center justify-center p-4">
+    <div class="paper-card rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden fade-in">
+      <div class="p-5 bg-parchment border-b border-rule flex items-center justify-between">
+        <div>
+          <h3 class="font-serif font-bold text-xl text-ink">Global Detective Leaderboard</h3>
+          <p class="text-xs text-cocoaLight">Sorted by Pro CTF Score, fewest hints, then fastest time</p>
+        </div>
+        <button onclick="closeLeaderboard()" class="p-2 rounded-xl hover:bg-rule/60 text-ink">✕</button>
+      </div>
+      <div id="leaderboard-body" class="p-5 overflow-y-auto flex-1 space-y-3">
+        <p class="text-sm text-cocoaLight text-center py-8">Loading rankings from cloud...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Packet Stream Modal (Level 4) -->
+  <div id="packet-modal" class="no-print fixed inset-0 z-50 bg-desk/50 hidden items-center justify-center p-4">
+    <div class="paper-card rounded-2xl max-w-xl w-full overflow-hidden fade-in">
+      <div class="p-4 bg-parchment border-b border-rule flex items-center justify-between">
+        <div>
+          <h3 class="font-serif font-bold text-base text-ink">Follow TCP Stream</h3>
+          <p id="packet-modal-subtitle" class="text-xs font-mono text-cocoaLight"></p>
+        </div>
+        <button onclick="closePacketModal()" class="p-1.5 rounded-lg hover:bg-rule/60">✕</button>
+      </div>
+      <div class="p-4">
+        <pre id="packet-modal-stream" class="p-4 rounded-xl bg-desk text-amber-100 font-mono text-xs overflow-x-auto leading-relaxed whitespace-pre-wrap"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase + App Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      collection,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ----- Firebase Environment Setup -----
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'cocotrail-default';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cloudEnabled = false;
+    let syncTimeout = null;
+    let leaderboardUnsub = null;
+    let dailyCountUnsub = null;
+    let leaderboardEntries = [];
+    let dailyCommunityCount = 0;
+
+    // ----- Local State Defaults -----
+    const STORAGE_KEY = 'cocotrail_cloud_state_v1';
+    const defaultState = {
+      soundEnabled: false,
+      gameMode: 'story', // story | ctf
+      ctfScore: 0,
+      ctfElapsedSeconds: 0,
+      wrongAttemptsByLevel: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+      suspectStatuses: { kwame: 'open', ama: 'open', kojo: 'open', esi: 'open' },
+      pinnedClues: [],
+      currentView: 'home', // home | level | closed | quick
+      activeLevel: 1,
+      completedLevels: [],
+      hintsUsedByLevel: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+      caseNotes: '',
+      detectiveName: 'Lead Investigator',
+      bonusSolved: 0,
+      dailyStreak: 0,
+      lastDailySolvedDate: ''
+    };
+
+    const ui = {
+      level1Tab: 'email',
+      level2Search: '',
+      level3Tab: 'note',
+      level4Filter: 'ALL',
+      level5Hashes: { A: '', B: '', C: '' },
+      level5AuthChoice: '',
+      level5SubtleChoice: '',
+      feedback: null,
+      quickMode: 'daily', // daily | unlimited
+      quickCase: null,
+      quickHintShown: false,
+      quickFeedback: null,
+      quickHashes: {}
+    };
+
+    const SUSPECTS = [
+      { id: 'kwame', name: 'Kwame Mensah', role: 'Logistics Coordinator', avatar: '👨‍💼', motive: 'Controls shipping schedules & route edits at Kumasi Depot.', alibi: 'Claims he logged off at 17:15 GMT for dinner.' },
+      { id: 'ama', name: 'Ama Serwaa', role: 'Port Clerk', avatar: '👩‍💻', motive: 'Processes manifests at Tema Port Gate 4 before clearance.', alibi: 'Says she followed an urgent reroute email from Ops.' },
+      { id: 'kojo', name: 'Kojo Boateng', role: 'Night Security Tech', avatar: '🧑‍🔧', motive: 'Monitors the depot server terminal after midnight.', alibi: 'Insists his terminal was left unlocked during rounds.' },
+      { id: 'esi', name: 'Esi Osei', role: 'External Freight Broker', avatar: '👩‍⚖️', motive: 'Profits if CT-409 shifts to private third-party storage.', alibi: 'Claims zero contact with staff outside official email.' }
+    ];
+
+    const LEVELS = {
+      1: {
+        title: 'The Altered Email',
+        subtitle: 'Email Header Forensics',
+        story: 'Ama at Tema Port got an urgent email moving shipment CT-409 to a different dock. Something about the sender feels off—check the raw header.',
+        objective: 'Find and submit the spoofed Reply-To email address hidden in the message headers.',
+        placeholder: 'e.g. ops-verify@example.com',
+        hints: [
+          'Open the "Raw Headers" tab and compare the From: domain with the Reply-To: domain.',
+          'Look very closely at the spelling of "logistics" in the Reply-To address.'
+        ],
+        check(ans) {
+          const clean = ans.toLowerCase().trim();
+          if (clean === 'ops-verify@cocoa-loglstics.com') {
+            return { ok: true, msg: 'Sharp eye! The attacker registered a lookalike domain ("loglstics" with an L instead of an I) in the Reply-To header.' };
+          }
+          return { ok: false, msg: 'Not quite—compare the Reply-To address character by character against the official @cocoalogistics.com domain.' };
+        }
+      },
+      2: {
+        title: 'The Hidden Log Entry',
+        subtitle: 'Server Access Logs',
+        story: 'Whoever spoofed the email also pulled the master manifest list from our Kumasi server after hours. Sweep the access log for the unauthorized export.',
+        objective: 'Submit the username behind the suspicious after-hours CSV export.',
+        placeholder: 'e.g. k.boateng',
+        hints: [
+          'Filter the log for "export" or "CSV" to narrow down the file downloads.',
+          'Check the timestamp—only one export happened after 01:00 AM from an external IP.'
+        ],
+        check(ans) {
+          const clean = ans.toLowerCase().trim();
+          if (clean === 'k.boateng' || clean === '01:42') {
+            return { ok: true, msg: 'Nailed it! At 01:42 AM, user k.boateng exported ct409_manifest_master.csv from an unfamiliar external IP (197.251.44.82).' };
+          }
+          return { ok: false, msg: 'Check the search bar for "EXPORT" or look for entries after midnight with unusual IP addresses.' };
+        }
+      },
+      3: {
+        title: 'The Cracked Note',
+        subtitle: 'Metadata & Base64 Decoding',
+        story: 'We recovered a draft note from the night-shift terminal. The real drop-off location is disguised in Base64 text.',
+        objective: 'Decode the Base64 string to reveal the hidden drop-off location and submit it.',
+        placeholder: 'e.g. SHED-7B, TEMA-WEST',
+        hints: [
+          'Click "Send String to Base64 Decoder" inside the note card.',
+          'Submit the decoded location text exactly as it appears (e.g., SHED-7B, TEMA-WEST).'
+        ],
+        check(ans) {
+          const clean = ans.toUpperCase().replace(/\s+/g, ' ').trim();
+          if (clean.includes('SHED-7B') || clean.includes('TEMA-WEST')) {
+            return { ok: true, msg: 'Decoded cleanly! "U0hFRC03QiwgVEVNQS1XRVNU" translates to SHED-7B, TEMA-WEST—our first physical lead.' };
+          }
+          return { ok: false, msg: 'Use the built-in Base64 Decoder tab on the note string to uncover the exact shed name.' };
+        }
+      },
+      4: {
+        title: 'The Intercepted Packet',
+        subtitle: 'Network Packet Inspection',
+        story: 'Our router captured a quick snapshot right when the tampered manifest was transmitted. Filter for HTTP traffic and follow the TCP stream.',
+        objective: 'Submit the drop-off code hidden inside the HTTP POST stream.',
+        placeholder: 'e.g. DOCK-449-K',
+        hints: [
+          'Toggle the filter to "HTTP" and click on the POST /manifest/update packet.',
+          'Read the payload inside the Follow TCP Stream dialog for the dropoff_code value.'
+        ],
+        check(ans) {
+          const clean = ans.toUpperCase().trim();
+          if (clean === 'DOCK-449-K' || clean === '185.44.19.202') {
+            return { ok: true, msg: 'Intercept confirmed! The HTTP POST stream sent the reroute code DOCK-449-K directly to 185.44.19.202.' };
+          }
+          return { ok: false, msg: 'Filter by HTTP and click the POST packet to inspect the readable payload.' };
+        }
+      },
+      5: {
+        title: 'The Tampered Manifest',
+        subtitle: 'SHA-256 Integrity Verification',
+        story: 'We recovered three versions of Manifest CT-409. Before we close the case, prove which copy matches the port\'s original SHA-256 fingerprint—and spot the sneaky edited copy.',
+        objective: 'Hash all 3 manifests, pick the authentic copy, and pick the copy with the subtle single-character edit.',
+        isHashQuiz: true,
+        hints: [
+          'Click "Compute SHA-256 Hash" on Manifests A, B, and C and compare them to the green Reference Hash.',
+          'Notice how changing even one digit (14.0 vs 14.8) completely scrambles the entire SHA-256 hash—that is the avalanche effect.'
+        ]
+      }
+    };
+
+    const LOG_ENTRIES = [
+      { ts: '2026-12-18 16:40', user: 'k.mensah', ip: '10.12.0.14', action: 'LOGIN_OK', detail: 'Kumasi Depot VPN' },
+      { ts: '2026-12-18 17:12', user: 'k.mensah', ip: '10.12.0.14', action: 'LOGOUT', detail: 'Session closed cleanly' },
+      { ts: '2026-12-18 18:05', user: 'a.serwaa', ip: '10.12.4.22', action: 'VIEW_MANIFEST', detail: 'CT-409_port_copy.pdf' },
+      { ts: '2026-12-19 01:38', user: 'k.boateng', ip: '197.251.44.82', action: 'LOGIN_OK', detail: 'External SSH Gateway' },
+      { ts: '2026-12-19 01:42', user: 'k.boateng', ip: '197.251.44.82', action: 'EXPORT_CSV', detail: 'ct409_manifest_master.csv (2.4MB)' },
+      { ts: '2026-12-19 01:44', user: 'k.boateng', ip: '197.251.44.82', action: 'LOGOUT', detail: 'History cleared flag' },
+      { ts: '2026-12-19 08:02', user: 'a.serwaa', ip: '10.12.4.22', action: 'LOGIN_OK', detail: 'Tema Gate 4 Desk' }
+    ];
+
+    const PACKETS = [
+      { no: 1, ts: '01:43:01.102', src: '10.12.0.44', dst: '185.44.19.202', proto: 'TCP', info: '51822 → 80 [SYN] Seq=0', stream: 'Client initiates TCP handshake (SYN) to remote relay 185.44.19.202.' },
+      { no: 2, ts: '01:43:01.148', src: '185.44.19.202', dst: '10.12.0.44', proto: 'TCP', info: '80 → 51822 [SYN, ACK] Seq=0 Ack=1', stream: 'Remote relay acknowledges handshake (SYN-ACK).' },
+      { no: 3, ts: '01:43:01.151', src: '10.12.0.44', dst: '185.44.19.202', proto: 'TCP', info: '51822 → 80 [ACK] Seq=1 Ack=1', stream: 'Three-way TCP handshake complete. Channel open.' },
+      { no: 4, ts: '01:43:01.400', src: '10.12.0.44', dst: '10.12.0.2', proto: 'HTTP', info: 'GET /healthz HTTP/1.1', stream: 'GET /healthz HTTP/1.1\nHost: depot-monitor.local\n\nHTTP/1.1 200 OK\n{"status":"healthy"}' },
+      { no: 5, ts: '01:43:02.019', src: '10.12.0.44', dst: '185.44.19.202', proto: 'HTTP', info: 'POST /manifest/update HTTP/1.1', stream: 'POST /manifest/update HTTP/1.1\nHost: 185.44.19.202\nContent-Type: application/json\n\n{\n  "shipment": "CT-409",\n  "redirect_bay": "SHED-7B",\n  "dropoff_code": "DOCK-449-K"\n}\n\nHTTP/1.1 200 OK\n{"accepted": true}' }
+    ];
+
+    const MANIFESTS = {
+      A: 'SHIPMENT: CT-409\nORIGIN: KUMASI DEPOT\nDEST: TEMA PORT GATE 4\nWEIGHT_TONS: 14.0\nSEAL: GH-88210-A',
+      B: 'SHIPMENT: CT-409\nORIGIN: KUMASI DEPOT\nDEST: SHED-7B TEMA-WEST\nWEIGHT_TONS: 14.0\nSEAL: GH-00000-X',
+      C: 'SHIPMENT: CT-409\nORIGIN: KUMASI DEPOT\nDEST: TEMA PORT GATE 4\nWEIGHT_TONS: 14.8\nSEAL: GH-88210-A'
+    };
+    let LEVEL_5_REF_HASH = '';
+
+    // Load local state first
+    let state = loadLocalState();
+    let audioCtx = null;
+    let ctfTimer = null;
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(defaultState),
+          ...parsed,
+          hintsUsedByLevel: { ...defaultState.hintsUsedByLevel, ...(parsed.hintsUsedByLevel || {}) },
+          wrongAttemptsByLevel: { ...defaultState.wrongAttemptsByLevel, ...(parsed.wrongAttemptsByLevel || {}) },
+          suspectStatuses: { ...defaultState.suspectStatuses, ...(parsed.suspectStatuses || {}) },
+          pinnedClues: Array.isArray(parsed.pinnedClues) ? parsed.pinnedClues : []
+        };
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      scheduleCloudSync();
+    }
+
+    // ----- Firebase Init & Sync -----
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          setCloudBadge('Local Only', 'bg-amber-400');
+          return;
+        }
+        const config = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+        const app = initializeApp(config);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        cloudEnabled = true;
+
+        onAuthStateChanged(auth, async (user) => {
+          currentUser = user;
+          updateAuthUI();
+          if (user) {
+            await loadCloudState(user.uid);
+            subscribeLeaderboard();
+            subscribeDailyStats();
+            setCloudBadge('Synced to Cloud', 'bg-emerald-400');
+          } else {
+            setCloudBadge('Not Signed In', 'bg-amber-400');
+          }
+          render();
+        });
+
+        // Auto sign in with custom token if provided, else anonymously
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.warn('Firebase init fallback to localStorage:', err);
+        setCloudBadge('Offline / Local', 'bg-amber-400');
+      }
+    }
+
+    function setCloudBadge(text, dotColorClass) {
+      const textEl = document.getElementById('cloud-status-text');
+      const dotEl = document.getElementById('cloud-dot');
+      if (textEl) textEl.textContent = text;
+      if (dotEl) dotEl.className = `w-2 h-2 rounded-full ${dotColorClass}`;
+    }
+
+    function updateAuthUI() {
+      const btn = document.getElementById('auth-btn');
+      if (!btn) return;
+      if (currentUser && !currentUser.isAnonymous) {
+        btn.textContent = currentUser.displayName?.split(' ')[0] || 'Account';
+      } else if (currentUser) {
+        btn.textContent = 'Guest ☁️';
+      } else {
+        btn.textContent = 'Sign In';
+      }
+    }
+
+    async function loadCloudState(uid) {
+      if (!db || !uid) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'users', uid, 'save', 'main');
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const remote = snap.data();
+          state = {
+            ...structuredClone(defaultState),
+            ...state,
+            ...remote,
+            hintsUsedByLevel: { ...defaultState.hintsUsedByLevel, ...(remote.hintsUsedByLevel || {}) },
+            wrongAttemptsByLevel: { ...defaultState.wrongAttemptsByLevel, ...(remote.wrongAttemptsByLevel || {}) },
+            suspectStatuses: { ...defaultState.suspectStatuses, ...(remote.suspectStatuses || {}) },
+            pinnedClues: Array.isArray(remote.pinnedClues) ? remote.pinnedClues : state.pinnedClues
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          const notesEl = document.getElementById('case-notes-input');
+          if (notesEl) notesEl.value = state.caseNotes || '';
+          updateModeUI();
+          updatePinnedBadge();
+          updateSoundUI();
+        } else {
+          await pushCloudState();
+        }
+      } catch (e) {
+        console.warn('Cloud load failed:', e);
+      }
+    }
+
+    function scheduleCloudSync() {
+      if (!cloudEnabled || !currentUser || !db) return;
+      setCloudBadge('Syncing...', 'bg-sky-400');
+      clearTimeout(syncTimeout);
+      syncTimeout = setTimeout(() => { pushCloudState(); }, 600);
+    }
+
+    async function pushCloudState() {
+      if (!cloudEnabled || !currentUser || !db) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'save', 'main');
+        await setDoc(ref, {
+          ...state,
+          updatedAt: Date.now()
+        });
+        setCloudBadge('Synced to Cloud', 'bg-emerald-400');
+      } catch (e) {
+        console.warn('Cloud sync error:', e);
+        setCloudBadge('Sync Retry', 'bg-amber-400');
+      }
+    }
+
+    function subscribeLeaderboard() {
+      if (!db || !currentUser || leaderboardUnsub) return;
+      const col = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+      leaderboardUnsub = onSnapshot(col, (snap) => {
+        const rows = [];
+        snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+        rows.sort((a, b) => {
+          if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
+          if ((a.hintsUsed || 0) !== (b.hintsUsed || 0)) return (a.hintsUsed || 0) - (b.hintsUsed || 0);
+          return (a.elapsedSeconds || 9999) - (b.elapsedSeconds || 9999);
+        });
+        leaderboardEntries = rows.slice(0, 25);
+        renderLeaderboardBody();
+      }, (err) => console.warn('Leaderboard snapshot error:', err));
+    }
+
+    function subscribeDailyStats() {
+      if (!db || !currentUser || dailyCountUnsub) return;
+      const today = getTodayString();
+      const col = collection(db, 'artifacts', appId, 'public', 'data', 'daily_completions');
+      dailyCountUnsub = onSnapshot(col, (snap) => {
+        let count = 0;
+        snap.forEach(d => {
+          if (d.data().date === today) count++;
+        });
+        dailyCommunityCount = count;
+        if (state.currentView === 'quick') render();
+      }, (err) => console.warn('Daily stats snapshot error:', err));
+    }
+
+    async function submitLeaderboardScore(silent = false) {
+      if (!cloudEnabled || !currentUser || !db) {
+        if (!silent) showToast('Sign in with cloud enabled to post to Leaderboard.');
+        return;
+      }
+      const totalHints = Object.values(state.hintsUsedByLevel).reduce((a, b) => a + b, 0);
+      const name = (state.detectiveName || 'Lead Investigator').trim().slice(0, 28);
+      const entry = {
+        uid: currentUser.uid,
+        name,
+        score: state.gameMode === 'ctf' ? state.ctfScore : Math.max(0, 500 - totalHints * 25),
+        mode: state.gameMode === 'ctf' ? 'Pro CTF' : 'Story',
+        hintsUsed: totalHints,
+        elapsedSeconds: state.ctfElapsedSeconds || 0,
+        levelsCompleted: state.completedLevels.length,
+        rankBadge: getRankBadge(totalHints),
+        updatedAt: Date.now()
+      };
+      try {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'leaderboard', currentUser.uid), entry);
+        if (!silent) {
+          playSound('stamp');
+          showToast('Score published to Global Leaderboard!');
+        }
+      } catch (e) {
+        console.warn('Leaderboard submit error:', e);
+        if (!silent) showToast('Could not submit score right now.');
+      }
+    }
+
+    async function recordDailyCompletion() {
+      if (!cloudEnabled || !currentUser || !db) return;
+      const today = getTodayString();
+      const id = `${today}_${currentUser.uid}`;
+      try {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'daily_completions', id), {
+          uid: currentUser.uid,
+          date: today,
+          name: state.detectiveName || 'Lead Investigator',
+          solvedAt: Date.now()
+        });
+      } catch (e) {
+        console.warn('Daily completion log error:', e);
+      }
+    }
+
+    // ----- Auth Actions -----
+    window.openAuthModal = () => {
+      playSound('tap');
+      const modal = document.getElementById('auth-modal');
+      const body = document.getElementById('auth-modal-body');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (currentUser) {
+        body.innerHTML = `
+          <div class="p-3 rounded-xl bg-parchment border border-rule text-xs space-y-1">
+            <p><strong>Status:</strong> ${currentUser.isAnonymous ? 'Guest Cloud Session' : 'Google Account'}</p>
+            <p class="font-mono break-all text-cocoaLight">ID: ${currentUser.uid}</p>
+          </div>
+          <div class="space-y-2">
+            <label class="text-xs font-semibold text-cocoa">Detective Name (shown on Leaderboard)</label>
+            <input id="auth-name-input" type="text" value="${escapeHtml(state.detectiveName)}" class="w-full px-3 py-2 rounded-xl border border-rule bg-white text-sm" />
+            <button onclick="saveDetectiveNameFromModal()" class="w-full py-2 rounded-xl bg-cocoa hover:bg-amberStamp text-paper text-xs font-semibold">Save Name & Sync</button>
+          </div>
+          ${currentUser.isAnonymous && cloudEnabled ? `
+            <button onclick="signInWithGoogle()" class="w-full py-2.5 rounded-xl bg-white border border-rule hover:bg-parchment text-ink text-xs font-semibold flex items-center justify-center gap-2">
+              Upgrade to Google Sign-In
+            </button>
+          ` : ''}
+          <button onclick="handleSignOut()" class="w-full py-2 rounded-xl border border-crimson/40 text-crimson text-xs font-semibold hover:bg-crimson/5">Sign Out</button>
+        `;
+      } else {
+        body.innerHTML = `
+          <p class="text-xs text-cocoa leading-relaxed">Sign in to sync your investigation across phone and tablet and compete on the Global Leaderboard.</p>
+          <button onclick="signInWithGoogle()" class="w-full py-2.5 rounded-xl bg-cocoa hover:bg-amberStamp text-paper text-sm font-semibold">Continue with Google</button>
+          <button onclick="signInAsGuest()" class="w-full py-2.5 rounded-xl bg-parchment border border-rule text-ink text-sm font-semibold">Continue as Guest</button>
+        `;
+      }
+    };
+
+    window.closeAuthModal = () => {
+      document.getElementById('auth-modal').classList.add('hidden');
+      document.getElementById('auth-modal').classList.remove('flex');
+    };
+
+    window.saveDetectiveNameFromModal = () => {
+      const val = document.getElementById('auth-name-input')?.value.trim();
+      state.detectiveName = val || 'Lead Investigator';
+      saveState();
+      showToast('Detective name updated & synced!');
+      closeAuthModal();
+      render();
+    };
+
+    window.signInWithGoogle = async () => {
+      if (!auth) return showToast('Cloud auth unavailable in local mode.');
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+        showToast('Signed in with Google!');
+        closeAuthModal();
+      } catch (e) {
+        showToast('Google sign-in cancelled or blocked by popup settings.');
+      }
+    };
+
+    window.signInAsGuest = async () => {
+      if (!auth) return showToast('Cloud auth unavailable in local mode.');
+      try {
+        await signInAnonymously(auth);
+        showToast('Guest cloud session started!');
+        closeAuthModal();
+      } catch {
+        showToast('Could not start guest session.');
+      }
+    };
+
+    window.handleSignOut = async () => {
+      if (!auth) return;
+      await signOut(auth);
+      showToast('Signed out (local notebook kept safe).');
+      closeAuthModal();
+    };
+
+    // ----- Leaderboard Modal -----
+    window.openLeaderboard = () => {
+      playSound('paper');
+      const modal = document.getElementById('leaderboard-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      renderLeaderboardBody();
+    };
+
+    window.closeLeaderboard = () => {
+      document.getElementById('leaderboard-modal').classList.add('hidden');
+      document.getElementById('leaderboard-modal').classList.remove('flex');
+    };
+
+    function renderLeaderboardBody() {
+      const el = document.getElementById('leaderboard-body');
+      if (!el) return;
+      if (!cloudEnabled) {
+        el.innerHTML = `<p class="text-sm text-cocoaLight text-center py-8">Leaderboard requires the cloud backend. Play locally or connect Firebase to view global rankings.</p>`;
+        return;
+      }
+      if (leaderboardEntries.length === 0) {
+        el.innerHTML = `<p class="text-sm text-cocoaLight text-center py-8">No detectives have posted a score yet. Finish Case #CT-409 to claim #1!</p>`;
+        return;
+      }
+      el.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-rule text-cocoaLight uppercase text-[10px] tracking-wider">
+                <th class="py-2 pr-2">#</th>
+                <th class="py-2 pr-2">Detective</th>
+                <th class="py-2 pr-2">Mode</th>
+                <th class="py-2 pr-2">Score</th>
+                <th class="py-2 pr-2">Hints</th>
+                <th class="py-2">Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${leaderboardEntries.map((r, i) => `
+                <tr class="border-b border-rule/60 ${currentUser && r.uid === currentUser.uid ? 'bg-amberStamp/10 font-semibold' : ''}">
+                  <td class="py-2.5 pr-2 font-mono">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
+                  <td class="py-2.5 pr-2">
+                    <div>${escapeHtml(r.name || 'Detective')}</div>
+                    <div class="text-[10px] text-cocoaLight">${escapeHtml(r.rankBadge || '')}</div>
+                  </td>
+                  <td class="py-2.5 pr-2"><span class="px-2 py-0.5 rounded-full text-[10px] ${r.mode === 'Pro CTF' ? 'bg-amberStamp/20 text-amberStamp' : 'bg-parchment text-cocoa'}">${escapeHtml(r.mode || 'Story')}</span></td>
+                  <td class="py-2.5 pr-2 font-mono font-bold text-ink">${r.score || 0}</td>
+                  <td class="py-2.5 pr-2 font-mono">${r.hintsUsed ?? 0}</td>
+                  <td class="py-2.5 font-mono text-cocoaLight">${formatTime(r.elapsedSeconds || 0)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // ----- Web Audio API Desk Sounds -----
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      try {
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (type === 'paper') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(480, now + 0.06);
+          gain.gain.setValueAtTime(0.03, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.start(now); osc.stop(now + 0.07);
+        } else if (type === 'tap') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.04);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.start(now); osc.stop(now + 0.05);
+        } else if (type === 'chime') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.08);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.start(now); osc.stop(now + 0.29);
+        } else if (type === 'thud') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(125, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.start(now); osc.stop(now + 0.16);
+        } else if (type === 'stamp') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(95, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now); osc.stop(now + 0.13);
+        }
+      } catch {}
+    }
+
+    window.toggleSound = () => {
+      state.soundEnabled = !state.soundEnabled;
+      updateSoundUI();
+      if (state.soundEnabled) playSound('tap');
+      saveState();
+    };
+
+    function updateSoundUI() {
+      const el = document.getElementById('sound-icon');
+      if (el) el.textContent = state.soundEnabled ? '🔊' : '🔇';
+    }
+
+    // ----- Helpers -----
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function getTodayString() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function getRankBadge(hints) {
+      if (hints <= 2) return 'Master Sleuth';
+      if (hints <= 5) return 'Sharp Investigator';
+      return 'Persistent Detective';
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'pointer-events-none');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'pointer-events-none');
+      }, 2600);
+    }
+
+    async function computeSHA256(text) {
+      const buf = new TextEncoder().encode(text);
+      const hashBuf = await crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // ----- Mode & Timer -----
+    window.toggleGameMode = () => {
+      playSound('tap');
+      state.gameMode = state.gameMode === 'story' ? 'ctf' : 'story';
+      updateModeUI();
+      if (state.gameMode === 'ctf') {
+        startCTFTimer();
+        showToast('Pro CTF Mode ON — Hints hidden, COCO{...} flags required.');
+      } else {
+        stopCTFTimer();
+        showToast('Story Mode ON — Mentor hints unlocked.');
+      }
+      saveState();
+      render();
+    };
+
+    function updateModeUI() {
+      const label = document.getElementById('mode-label');
+      const pill = document.getElementById('ctf-timer-pill');
+      if (label) label.textContent = state.gameMode === 'ctf' ? `Pro CTF • ${state.ctfScore}pt` : 'Story Mode';
+      if (pill) {
+        pill.classList.toggle('hidden', state.gameMode !== 'ctf');
+        pill.textContent = formatTime(state.ctfElapsedSeconds);
+      }
+    }
+
+    function startCTFTimer() {
+      stopCTFTimer();
+      ctfTimer = setInterval(() => {
+        if (state.gameMode === 'ctf' && state.currentView === 'level' && state.completedLevels.length < 5) {
+          state.ctfElapsedSeconds += 1;
+          updateModeUI();
+          if (state.ctfElapsedSeconds % 10 === 0) saveState();
+        }
+      }, 1000);
+    }
+
+    function stopCTFTimer() {
+      if (ctfTimer) { clearInterval(ctfTimer); ctfTimer = null; }
+    }
+
+    // ----- Drawers -----
+    window.toggleNotes = () => {
+      playSound('paper');
+      const d = document.getElementById('notes-drawer');
+      const b = document.getElementById('notes-backdrop');
+      const open = !d.classList.contains('translate-x-full');
+      d.classList.toggle('translate-x-full', open);
+      b.classList.toggle('hidden', open);
+      if (!open) document.getElementById('case-notes-input').value = state.caseNotes || '';
+    };
+
+    window.handleNotesInput = (val) => {
+      state.caseNotes = val;
+      document.getElementById('notes-status').textContent = 'Saving...';
+      saveState();
+      setTimeout(() => {
+        document.getElementById('notes-status').textContent = cloudEnabled ? 'Synced to notebook & cloud' : 'Saved locally';
+      }, 300);
+    };
+
+    window.clearCaseNotes = () => {
+      playSound('paper');
+      state.caseNotes = '';
+      document.getElementById('case-notes-input').value = '';
+      saveState();
+    };
+
+    window.toggleSuspectBoard = () => {
+      playSound('paper');
+      const d = document.getElementById('suspects-drawer');
+      const b = document.getElementById('suspects-backdrop');
+      const open = !d.classList.contains('-translate-x-full');
+      d.classList.toggle('-translate-x-full', open);
+      b.classList.toggle('hidden', open);
+      if (!open) renderSuspectDrawer();
+    };
+
+    window.setSuspectStatus = (id, status) => {
+      playSound('tap');
+      state.suspectStatuses[id] = state.suspectStatuses[id] === status ? 'open' : status;
+      saveState();
+      renderSuspectDrawer();
+    };
+
+    window.pinClue = (id, label, value) => {
+      playSound('tap');
+      if (state.pinnedClues.some(c => c.id === id)) {
+        state.pinnedClues = state.pinnedClues.filter(c => c.id !== id);
+        showToast('Removed clue from Board.');
+      } else {
+        state.pinnedClues.push({ id, label, value });
+        showToast('Pinned clue to Evidence Board!');
+      }
+      updatePinnedBadge();
+      saveState();
+      render();
+    };
+
+    function updatePinnedBadge() {
+      const badge = document.getElementById('pinned-count-badge');
+      if (!badge) return;
+      badge.textContent = String(state.pinnedClues.length);
+      badge.classList.toggle('hidden', state.pinnedClues.length === 0);
+    }
+
+    function renderSuspectDrawer() {
+      const el = document.getElementById('suspects-drawer-body');
+      el.innerHTML = `
+        <section class="space-y-2.5">
+          <h3 class="font-serif font-bold text-xs uppercase tracking-wider text-amberStamp">Cast of Suspects</h3>
+          ${SUSPECTS.map(s => {
+            const st = state.suspectStatuses[s.id] || 'open';
+            return `
+              <div class="p-3 rounded-xl border ${st === 'poi' ? 'border-crimson/50 bg-crimson/5' : st === 'cleared' ? 'border-sage/50 bg-sage/5' : 'border-rule bg-white/80'} space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl">${s.avatar}</span>
+                    <div><p class="font-serif font-bold text-sm">${s.name}</p><p class="text-[11px] text-cocoaLight">${s.role}</p></div>
+                  </div>
+                  ${st === 'poi' ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-crimson/15 text-crimson">POI</span>' : st === 'cleared' ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sage/15 text-sage">Cleared</span>' : ''}
+                </div>
+                <p class="text-xs text-cocoa"><strong>Motive:</strong> ${s.motive}</p>
+                <p class="text-xs text-cocoaLight italic"><strong>Alibi:</strong> ${s.alibi}</p>
+                <div class="flex gap-2 pt-1">
+                  <button onclick="setSuspectStatus('${s.id}','poi')" class="flex-1 py-1 rounded-lg text-[11px] font-semibold border ${st === 'poi' ? 'bg-crimson text-paper border-crimson' : 'bg-parchment border-rule'}">Flag Suspect</button>
+                  <button onclick="setSuspectStatus('${s.id}','cleared')" class="flex-1 py-1 rounded-lg text-[11px] font-semibold border ${st === 'cleared' ? 'bg-sage text-paper border-sage' : 'bg-parchment border-rule'}">Mark Cleared</button>
+                </div>
+              </div>`;
+          }).join('')}
+        </section>
+        <section class="space-y-2 pt-3 border-t border-rule">
+          <h3 class="font-serif font-bold text-xs uppercase tracking-wider text-amberStamp">Pinned Evidence (${state.pinnedClues.length})</h3>
+          ${state.pinnedClues.length === 0 ? `<p class="text-xs text-cocoaLight italic">Pin suspicious headers or notes to collect them here.</p>` :
+            state.pinnedClues.map(c => `
+              <div class="p-2.5 rounded-xl bg-parchment border border-rule flex justify-between gap-2">
+                <div><p class="text-[10px] font-bold uppercase text-cocoaLight">${escapeHtml(c.label)}</p><p class="font-mono text-xs break-all">${escapeHtml(c.value)}</p></div>
+                <button onclick="pinClue('${c.id}','${escapeHtml(c.label)}','${escapeHtml(c.value)}')" class="text-xs text-crimson shrink-0">Unpin</button>
+              </div>`).join('')}
+        </section>`;
+    }
+
+    // ----- Navigation -----
+    window.navigate = (view, levelNum) => {
+      playSound('paper');
+      state.currentView = view;
+      if (levelNum) state.activeLevel = levelNum;
+      ui.feedback = null;
+      if (view === 'quick' && !ui.quickCase) generateQuickCase('daily');
+      saveState();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.startFreshCase = () => {
+      playSound('stamp');
+      state.completedLevels = [];
+      state.activeLevel = 1;
+      state.hintsUsedByLevel = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      state.wrongAttemptsByLevel = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      state.ctfScore = 0;
+      state.ctfElapsedSeconds = 0;
+      state.currentView = 'level';
+      ui.feedback = null;
+      saveState();
+      render();
+    };
+
+    // ----- Main Render -----
+    function render() {
+      const app = document.getElementById('app');
+      if (state.currentView === 'home') app.innerHTML = renderHome();
+      else if (state.currentView === 'level') app.innerHTML = renderLevel(state.activeLevel);
+      else if (state.currentView === 'closed') app.innerHTML = renderClosed();
+      else if (state.currentView === 'quick') app.innerHTML = renderQuickCases();
+    }
+
+    function renderHome() {
+      const hasProgress = state.completedLevels.length > 0 && state.completedLevels.length < 5;
+      return `
+        <div class="max-w-4xl mx-auto space-y-6 fade-in">
+          <div class="paper-card rounded-3xl p-6 sm:p-10 relative overflow-hidden">
+            <div class="hidden sm:block absolute top-6 right-6 stamp-badge px-3 py-1 rounded text-xs font-bold">Case #CT-409</div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-amberStamp mb-2">Interactive Digital Forensics Mystery</p>
+            <h1 class="font-serif font-black text-3xl sm:text-5xl text-ink tracking-tight mb-4">CocoTrail</h1>
+            <p class="text-base sm:text-lg text-cocoa leading-relaxed max-w-2xl mb-5">
+              Fourteen tons of premium cocoa beans left Kumasi Depot on schedule—and vanished before clearing port. Trace spoofed emails, midnight logs, Base64 notes, intercepted packets, and SHA-256 hashes to close the case.
+            </p>
+            <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-parchment border border-rule mb-6">
+              <button onclick="if(state.gameMode!=='story') toggleGameMode();" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.gameMode === 'story' ? 'bg-cocoa text-paper' : 'text-cocoa'}">📖 Story Mode</button>
+              <button onclick="if(state.gameMode!=='ctf') toggleGameMode();" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.gameMode === 'ctf' ? 'bg-amberStamp text-paper' : 'text-cocoa'}">🚩 Pro CTF Mode</button>
+            </div>
+            <div class="flex flex-wrap gap-3">
+              ${hasProgress ? `<button onclick="navigate('level', ${Math.min(5, state.completedLevels.length + 1)})" class="px-6 py-3 rounded-xl bg-amberStamp hover:bg-amber-600 text-paper font-semibold text-sm sm:text-base shadow">Continue Case (${state.completedLevels.length}/5)</button>` : ''}
+              <button onclick="${hasProgress ? 'startFreshCase()' : "navigate('level', 1)"}" class="px-6 py-3 rounded-xl bg-cocoa hover:bg-desk text-paper font-semibold text-sm sm:text-base shadow">${hasProgress ? 'Restart Investigation' : 'Start Investigation'}</button>
+              <button onclick="navigate('quick')" class="px-5 py-3 rounded-xl bg-desk hover:bg-cocoa text-paper font-medium text-sm flex items-center gap-2">
+                <span>Quick Cases</span>
+                <span class="px-2 py-0.5 rounded-full bg-amberStamp text-xs font-bold">${state.bonusSolved}</span>
+                ${state.dailyStreak > 0 ? `<span class="text-amber-300 text-xs font-bold">🔥 ${state.dailyStreak}</span>` : ''}
+              </button>
+              <button onclick="openLeaderboard()" class="px-5 py-3 rounded-xl bg-parchment hover:bg-rule/70 border border-rule text-ink font-medium text-sm">🏆 Leaderboard</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            ${[1,2,3,4,5].map(n => {
+              const solved = state.completedLevels.includes(n);
+              const unlocked = n === 1 || state.completedLevels.includes(n - 1);
+              return `
+                <button ${unlocked ? `onclick="navigate('level', ${n})"` : 'disabled'} class="paper-card rounded-2xl p-4 text-left transition ${unlocked ? 'hover:-translate-y-0.5 cursor-pointer' : 'opacity-50 cursor-not-allowed'}">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-mono font-bold text-amberStamp">LVL ${n}</span>
+                    <span>${solved ? '✅' : unlocked ? '📂' : '🔒'}</span>
+                  </div>
+                  <p class="font-serif font-bold text-sm text-ink">${LEVELS[n].title}</p>
+                </button>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    function renderLevel(num) {
+      const lvl = LEVELS[num];
+      const isSolved = state.completedLevels.includes(num);
+      const hintsUsed = state.hintsUsedByLevel[num] || 0;
+      return `
+        <div class="space-y-5 fade-in">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button onclick="navigate('home')" class="text-xs font-semibold text-cocoa hover:text-ink">← Back to Desk</button>
+            <div class="flex gap-1.5">
+              ${[1,2,3,4,5].map(n => {
+                const un = n === 1 || state.completedLevels.includes(n - 1);
+                return `<button ${un ? `onclick="navigate('level', ${n})"` : 'disabled'} class="w-8 h-8 rounded-lg font-mono text-xs font-bold border ${n === num ? 'bg-cocoa text-paper border-cocoa' : state.completedLevels.includes(n) ? 'bg-sage/20 text-sage border-sage/40' : 'bg-paper border-rule text-cocoaLight'}">${n}</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="lg:col-span-2 space-y-5">
+              <div class="paper-card rounded-2xl p-5 sm:p-6">
+                <div class="flex items-start justify-between gap-3 mb-2">
+                  <div>
+                    <p class="text-xs font-mono uppercase text-amberStamp font-semibold">Level ${num} • ${lvl.subtitle}</p>
+                    <h2 class="font-serif font-bold text-2xl text-ink">${lvl.title}</h2>
+                  </div>
+                  ${isSolved ? `<span class="stamp-badge stamp-solved stamp-slam px-2.5 py-0.5 rounded text-xs font-bold">Solved</span>` : ''}
+                </div>
+                <p class="text-sm text-cocoa italic bg-parchment/80 border-l-4 border-cocoa/50 px-4 py-3 rounded-r-xl">"${lvl.story}"</p>
+              </div>
+              <div class="paper-card rounded-2xl p-5 sm:p-6">${renderLevelEvidence(num)}</div>
+            </div>
+
+            <div class="space-y-5">
+              <div class="paper-card rounded-2xl p-5 space-y-3">
+                <h3 class="font-serif font-bold text-base text-ink">Your Objective</h3>
+                <p class="text-sm text-cocoa">${lvl.objective}</p>
+                ${state.gameMode === 'ctf' && !lvl.isHashQuiz ? `<p class="text-xs font-mono text-amberStamp bg-amberStamp/10 px-2.5 py-1 rounded border border-amberStamp/30">Flag format: COCO{answer}</p>` : ''}
+                ${lvl.isHashQuiz ? renderLevel5Quiz(isSolved) : `
+                  <form onsubmit="submitAnswer(event, ${num})" class="space-y-2.5">
+                    <input id="level-answer-input" type="text" placeholder="${state.gameMode === 'ctf' ? 'COCO{...}' : lvl.placeholder}" class="w-full px-3 py-2.5 rounded-xl border border-rule bg-white font-mono text-sm" />
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-cocoa hover:bg-amberStamp text-paper font-semibold text-sm">Submit Finding</button>
+                  </form>
+                `}
+                ${ui.feedback ? `<div class="p-3 rounded-xl text-xs leading-relaxed ${ui.feedback.ok ? 'bg-sage/15 text-sage border border-sage/30' : 'bg-crimson/10 text-crimson border border-crimson/30'}">${escapeHtml(ui.feedback.msg)}</div>` : ''}
+                ${isSolved ? `
+                  <button onclick="${num < 5 ? `navigate('level', ${num + 1})` : `openCaseClosed()`}" class="w-full py-2.5 rounded-xl bg-sage hover:bg-emerald-800 text-paper font-semibold text-sm">
+                    ${num < 5 ? `Proceed to Level ${num + 1} →` : 'Open Case Closed Report →'}
+                  </button>` : ''}
+              </div>
+
+              ${state.gameMode === 'ctf' ? `
+                <div class="paper-card rounded-2xl p-5 text-center space-y-1">
+                  <p class="font-serif font-bold text-sm text-amberStamp">🚩 Pro CTF Mode Active</p>
+                  <p class="text-xs text-cocoaLight">Hints locked. Solve cleanly for +50 bonus points.</p>
+                </div>` : `
+                <div class="paper-card rounded-2xl p-5 space-y-2.5">
+                  <div class="flex justify-between items-center">
+                    <h3 class="font-serif font-bold text-sm text-ink">Gentle Hints</h3>
+                    <span class="text-xs font-mono text-cocoaLight">${hintsUsed}/2</span>
+                  </div>
+                  ${lvl.hints.slice(0, hintsUsed).map((h, i) => `<div class="p-2.5 rounded-xl bg-parchment border border-rule text-xs text-cocoa"><strong>Hint ${i + 1}:</strong> ${h}</div>`).join('')}
+                  ${hintsUsed < 2 ? `<button onclick="revealHint(${num})" class="w-full py-2 rounded-xl bg-parchment border border-rule text-xs font-semibold hover:bg-rule/60">Reveal Hint ${hintsUsed + 1}</button>` : ''}
+                </div>`}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderLevelEvidence(num) {
+      if (num === 1) {
+        const pinned = state.pinnedClues.some(c => c.id === 'l1-replyto');
+        return `
+          <div class="space-y-4">
+            <div class="flex gap-2 border-b border-rule pb-2">
+              <button onclick="ui.level1Tab='email'; playSound('paper'); render();" class="px-3 py-1 rounded-lg text-xs font-semibold ${ui.level1Tab === 'email' ? 'bg-cocoa text-paper' : 'bg-parchment'}">Email Message</button>
+              <button onclick="ui.level1Tab='headers'; playSound('paper'); render();" class="px-3 py-1 rounded-lg text-xs font-semibold ${ui.level1Tab === 'headers' ? 'bg-cocoa text-paper' : 'bg-parchment'}">Raw Headers</button>
+            </div>
+            ${ui.level1Tab === 'email' ? `
+              <div class="space-y-2 text-sm text-cocoa">
+                <p><strong>Subject:</strong> URGENT: Redirect Shipment CT-409</p>
+                <p><strong>From:</strong> Operations Desk &lt;dispatch@cocoalogistics.com&gt;</p>
+                <hr class="border-rule my-2" />
+                <p>Hi Ama, due to berth congestion at Gate 4, immediately route container CT-409 to Shed 7B before sunrise. Reply with confirmation code once cleared.</p>
+              </div>` : `
+              <div class="font-mono text-xs space-y-2 bg-white p-3 rounded-xl border border-rule">
+                <div><span class="text-cocoaLight">From:</span> dispatch@cocoalogistics.com</div>
+                <div class="bg-amberStamp/10 p-2 rounded border border-amberStamp/30 flex items-center justify-between gap-2">
+                  <span><strong class="text-amberStamp">Reply-To:</strong> ops-verify@cocoa-loglstics.com</span>
+                  <button onclick="pinClue('l1-replyto','L1 Spoofed Reply-To','ops-verify@cocoa-loglstics.com')" class="px-2 py-0.5 rounded bg-paper border border-amberStamp/40 text-amberStamp text-[11px] font-sans font-semibold">${pinned ? 'Pinned ✓' : '📌 Pin'}</button>
+                </div>
+                <div><span class="text-cocoaLight">SPF:</span> SOFTFAIL (sender IP not authorized)</div>
+                <div><span class="text-cocoaLight">Date:</span> Thu, 18 Dec 2026 22:14:09 +0000</div>
+              </div>`}
+          </div>`;
+      }
+      if (num === 2) {
+        const q = (ui.level2Search || '').toLowerCase();
+        const filtered = LOG_ENTRIES.filter(l => JSON.stringify(l).toLowerCase().includes(q));
+        return `
+          <div class="space-y-3">
+            <input type="text" value="${escapeHtml(ui.level2Search)}" oninput="ui.level2Search=this.value; render();" placeholder="Search logs (e.g. EXPORT, 01:42, k.boateng)..." class="w-full px-3 py-2 rounded-xl border border-rule bg-white text-xs font-mono" />
+            <div class="overflow-x-auto">
+              <table class="w-full text-left font-mono text-xs">
+                <thead><tr class="border-b border-rule text-cocoaLight"><th class="py-1.5 pr-2">Time</th><th class="py-1.5 pr-2">User</th><th class="py-1.5 pr-2">IP</th><th class="py-1.5 pr-2">Action</th><th class="py-1.5">Detail</th></tr></thead>
+                <tbody>
+                  ${filtered.map(l => `<tr class="border-b border-rule/50 ${l.action === 'EXPORT_CSV' ? 'bg-amberStamp/10' : ''}"><td class="py-1.5 pr-2">${l.ts}</td><td class="py-1.5 pr-2 font-bold">${l.user}</td><td class="py-1.5 pr-2">${l.ip}</td><td class="py-1.5 pr-2">${l.action}</td><td class="py-1.5">${l.detail}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      }
+      if (num === 3) {
+        const pinned = state.pinnedClues.some(c => c.id === 'l3-b64');
+        return `
+          <div class="space-y-4">
+            <div class="flex gap-2 border-b border-rule pb-2">
+              <button onclick="ui.level3Tab='note'; playSound('paper'); render();" class="px-3 py-1 rounded-lg text-xs font-semibold ${ui.level3Tab === 'note' ? 'bg-cocoa text-paper' : 'bg-parchment'}">Recovered Note</button>
+              <button onclick="ui.level3Tab='decoder'; playSound('paper'); render();" class="px-3 py-1 rounded-lg text-xs font-semibold ${ui.level3Tab === 'decoder' ? 'bg-cocoa text-paper' : 'bg-parchment'}">Base64 Decoder</button>
+            </div>
+            ${ui.level3Tab === 'note' ? `
+              <div class="space-y-3 bg-white p-4 rounded-xl border border-rule">
+                <p class="text-xs text-cocoaLight">Author tag: <strong>night_desk_02</strong> • Last edited: 01:41 GMT</p>
+                <p class="text-sm text-cocoa">Driver swap confirmed after gate check. Move the pallet straight to:</p>
+                <div class="p-3 rounded-lg bg-parchment font-mono text-sm flex items-center justify-between gap-2">
+                  <span class="break-all">U0hFRC03QiwgVEVNQS1XRVNU</span>
+                  <button onclick="pinClue('l3-b64','L3 Base64 Note','U0hFRC03QiwgVEVNQS1XRVNU')" class="px-2 py-0.5 rounded bg-paper border border-rule text-xs font-sans shrink-0">${pinned ? 'Pinned ✓' : '📌 Pin'}</button>
+                </div>
+                <button onclick="ui.level3Tab='decoder'; render(); setTimeout(()=>{const i=document.getElementById('b64-in'); if(i){i.value='U0hFRC03QiwgVEVNQS1XRVNU'; runDecode();}},40);" class="px-3 py-1.5 rounded-lg bg-amberStamp/15 text-amberStamp text-xs font-semibold">Send String to Base64 Decoder →</button>
+              </div>` : `
+              <div class="space-y-3">
+                <input id="b64-in" type="text" placeholder="Paste Base64 string..." class="w-full px-3 py-2 rounded-xl border border-rule bg-white font-mono text-sm" />
+                <button onclick="runDecode()" class="px-4 py-2 rounded-xl bg-cocoa text-paper text-xs font-semibold">Decode Base64</button>
+                <div id="b64-out" class="p-3 rounded-xl bg-parchment font-mono text-sm text-ink min-h-[42px]"></div>
+              </div>`}
+          </div>`;
+      }
+      if (num === 4) {
+        const list = PACKETS.filter(p => ui.level4Filter === 'ALL' || p.proto === ui.level4Filter);
+        return `
+          <div class="space-y-3">
+            <div class="flex gap-2">
+              ${['ALL', 'TCP', 'HTTP'].map(f => `<button onclick="ui.level4Filter='${f}'; playSound('paper'); render();" class="px-3 py-1 rounded-lg text-xs font-semibold ${ui.level4Filter === f ? 'bg-cocoa text-paper' : 'bg-parchment'}">${f}</button>`).join('')}
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left font-mono text-xs">
+                <thead><tr class="border-b border-rule text-cocoaLight"><th class="py-1.5 pr-2">Time</th><th class="py-1.5 pr-2">Source</th><th class="py-1.5 pr-2">Destination</th><th class="py-1.5 pr-2">Proto</th><th class="py-1.5">Info</th></tr></thead>
+                <tbody>
+                  ${list.map(p => `<tr onclick="openPacket(${p.no})" class="border-b border-rule/50 hover:bg-amberStamp/10 cursor-pointer"><td class="py-2 pr-2">${p.ts}</td><td class="py-2 pr-2">${p.src}</td><td class="py-2 pr-2">${p.dst}</td><td class="py-2 pr-2 font-bold">${p.proto}</td><td class="py-2">${p.info}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+            <p class="text-[11px] text-cocoaLight">Click any packet row to open "Follow TCP Stream".</p>
+          </div>`;
+      }
+      return `
+        <div class="space-y-4">
+          <div class="p-3 rounded-xl bg-sage/10 border border-sage/30">
+            <p class="text-[11px] uppercase font-bold text-sage">Reference SHA-256 Hash (Port Original)</p>
+            <p class="font-mono text-xs break-all text-ink mt-1">${LEVEL_5_REF_HASH || 'Computing...'}</p>
+          </div>
+          <div class="grid grid-cols-1 gap-3">
+            ${['A', 'B', 'C'].map(k => {
+              const h = ui.level5Hashes[k];
+              const match = h && h === LEVEL_5_REF_HASH;
+              return `
+                <div class="p-3.5 rounded-xl bg-white border border-rule space-y-2">
+                  <div class="flex items-center justify-between">
+                    <strong class="font-serif text-sm">Manifest ${k}</strong>
+                    <button onclick="hashManifest('${k}')" class="px-2.5 py-1 rounded-lg bg-cocoa hover:bg-amberStamp text-paper text-[11px] font-semibold">Compute SHA-256 Hash</button>
+                  </div>
+                  <pre class="font-mono text-[11px] bg-parchment/70 p-2.5 rounded-lg whitespace-pre-wrap">${MANIFESTS[k]}</pre>
+                  ${h ? `<div class="p-2 rounded-lg font-mono text-[10px] break-all ${match ? 'bg-sage/15 text-sage border border-sage/30' : 'bg-crimson/10 text-crimson border border-crimson/30'}">${match ? '✓ MATCH: ' : '✗ MISMATCH: '}${h}</div>` : ''}
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    function renderLevel5Quiz(isSolved) {
+      return `
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-cocoa">Authentic Original Manifest</label>
+            <select onchange="ui.level5AuthChoice=this.value" class="w-full mt-1 px-3 py-2 rounded-xl border border-rule bg-white text-sm">
+              <option value="">Choose...</option>
+              <option value="A" ${ui.level5AuthChoice === 'A' ? 'selected' : ''}>Manifest A</option>
+              <option value="B" ${ui.level5AuthChoice === 'B' ? 'selected' : ''}>Manifest B</option>
+              <option value="C" ${ui.level5AuthChoice === 'C' ? 'selected' : ''}>Manifest C</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-cocoa">Subtle 1-Character Altered Manifest</label>
+            <select onchange="ui.level5SubtleChoice=this.value" class="w-full mt-1 px-3 py-2 rounded-xl border border-rule bg-white text-sm">
+              <option value="">Choose...</option>
+              <option value="A" ${ui.level5SubtleChoice === 'A' ? 'selected' : ''}>Manifest A</option>
+              <option value="B" ${ui.level5SubtleChoice === 'B' ? 'selected' : ''}>Manifest B</option>
+              <option value="C" ${ui.level5SubtleChoice === 'C' ? 'selected' : ''}>Manifest C</option>
+            </select>
+          </div>
+          ${!isSolved ? `<button onclick="submitLevel5()" class="w-full py-2.5 rounded-xl bg-cocoa hover:bg-amberStamp text-paper font-semibold text-sm">Verify Integrity</button>` : ''}
+        </div>`;
+    }
+
+    window.runDecode = () => {
+      playSound('tap');
+      const val = document.getElementById('b64-in')?.value.trim() || '';
+      const out = document.getElementById('b64-out');
+      try { out.textContent = atob(val); } catch { out.textContent = 'Invalid Base64 string.'; }
+    };
+
+    window.openPacket = (no) => {
+      playSound('paper');
+      const p = PACKETS.find(x => x.no === no);
+      if (!p) return;
+      document.getElementById('packet-modal-subtitle').textContent = `${p.src} → ${p.dst} (${p.proto})`;
+      document.getElementById('packet-modal-stream').textContent = p.stream;
+      const m = document.getElementById('packet-modal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    };
+
+    window.closePacketModal = () => {
+      const m = document.getElementById('packet-modal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    };
+
+    window.hashManifest = async (k) => {
+      playSound('tap');
+      ui.level5Hashes[k] = await computeSHA256(MANIFESTS[k]);
+      render();
+    };
+
+    window.revealHint = (num) => {
+      playSound('tap');
+      state.hintsUsedByLevel[num] = Math.min(2, (state.hintsUsedByLevel[num] || 0) + 1);
+      saveState();
+      render();
+    };
+
+    window.submitAnswer = (e, num) => {
+      e.preventDefault();
+      let input = (document.getElementById('level-answer-input')?.value || '').trim();
+      if (!input) return;
+      if (state.gameMode === 'ctf') {
+        if (!/^COCO\{.+\}$/i.test(input)) {
+          playSound('thud');
+          state.wrongAttemptsByLevel[num] = (state.wrongAttemptsByLevel[num] || 0) + 1;
+          ui.feedback = { ok: false, msg: 'Use COCO{answer} format in Pro CTF Mode.' };
+          saveState(); render(); return;
+        }
+        input = input.slice(5, -1).trim();
+      }
+      const res = LEVELS[num].check(input);
+      if (res.ok) markSolved(num, res.msg);
+      else {
+        playSound('thud');
+        state.wrongAttemptsByLevel[num] = (state.wrongAttemptsByLevel[num] || 0) + 1;
+        ui.feedback = { ok: false, msg: res.msg };
+        saveState(); render();
+      }
+    };
+
+    window.submitLevel5 = () => {
+      if (ui.level5AuthChoice === 'A' && ui.level5SubtleChoice === 'C') {
+        markSolved(5, 'Case cracked! Manifest A matches the port SHA-256 fingerprint. Manifest C only changed 14.0 to 14.8, yet the entire hash flipped—proving forensic integrity.');
+      } else {
+        playSound('thud');
+        state.wrongAttemptsByLevel[5] = (state.wrongAttemptsByLevel[5] || 0) + 1;
+        ui.feedback = { ok: false, msg: 'Compare the computed hashes carefully—one matches completely, and one has a single-digit weight change.' };
+        saveState(); render();
+      }
+    };
+
+    function markSolved(num, msg) {
+      if (!state.completedLevels.includes(num)) {
+        state.completedLevels.push(num);
+        if (state.gameMode === 'ctf') {
+          state.ctfScore += 100 + ((state.wrongAttemptsByLevel[num] || 0) === 0 ? 50 : 0);
+          updateModeUI();
+        }
+      }
+      playSound('stamp');
+      setTimeout(() => playSound('chime'), 120);
+      ui.feedback = { ok: true, msg };
+      saveState();
+      render();
+    }
+
+    window.openCaseClosed = async () => {
+      state.currentView = 'closed';
+      stopCTFTimer();
+      saveState();
+      await submitLeaderboardScore(true);
+      render();
+    };
+
+    // ----- Case Closed Report -----
+    function renderClosed() {
+      const totalHints = Object.values(state.hintsUsedByLevel).reduce((a, b) => a + b, 0);
+      const badge = getRankBadge(totalHints);
+      const notesSnippet = (state.caseNotes || '').trim().slice(0, 180) || 'No field notes recorded.';
+      return `
+        <div class="max-w-3xl mx-auto space-y-6 fade-in">
+          <div class="paper-card rounded-3xl p-6 sm:p-10 space-y-6">
+            <div class="flex flex-wrap items-start justify-between gap-4 border-b border-rule pb-5">
+              <div>
+                <p class="text-xs font-mono uppercase text-amberStamp font-semibold">Official Investigation Summary</p>
+                <h2 class="font-serif font-black text-3xl text-ink mt-1">CocoTrail — Case Closed</h2>
+                <p class="text-xs text-cocoaLight mt-1">Completed ${getTodayString()} • Mode: ${state.gameMode === 'ctf' ? 'Pro CTF' : 'Story'}</p>
+              </div>
+              <div class="stamp-badge stamp-solved stamp-slam px-4 py-1.5 rounded text-sm font-bold">Case Closed</div>
+            </div>
+
+            <div class="no-print flex flex-wrap gap-2 items-end">
+              <div class="flex-1 min-w-[200px]">
+                <label class="text-xs font-semibold text-cocoa">Detective Name for Report</label>
+                <input type="text" value="${escapeHtml(state.detectiveName)}" oninput="state.detectiveName=this.value; saveState();" class="w-full mt-1 px-3 py-2 rounded-xl border border-rule bg-white text-sm" />
+              </div>
+              <button onclick="submitLeaderboardScore()" class="px-4 py-2 rounded-xl bg-amberStamp hover:bg-amber-600 text-paper text-xs font-semibold">🏆 Submit to Leaderboard</button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 text-center">
+              <div class="p-3 rounded-xl bg-parchment border border-rule"><div class="text-xl font-black font-serif text-ink">${state.completedLevels.length}/5</div><div class="text-[11px] text-cocoaLight">Levels Solved</div></div>
+              <div class="p-3 rounded-xl bg-parchment border border-rule"><div class="text-xl font-black font-serif text-ink">${totalHints}</div><div class="text-[11px] text-cocoaLight">Hints Used</div></div>
+              <div class="p-3 rounded-xl bg-parchment border border-rule"><div class="text-sm sm:text-base font-bold font-serif text-amberStamp">${badge}</div><div class="text-[11px] text-cocoaLight">Detective Rank</div></div>
+            </div>
+
+            <div class="space-y-1.5 text-xs text-cocoa bg-white/70 border border-rule rounded-xl p-4">
+              <p class="font-bold text-ink mb-1">Forensic Skills Verified:</p>
+              <p>✅ Email Header Spoofing Analysis &nbsp; ✅ Server Access Log Review</p>
+              <p>✅ Base64 Decoding &nbsp; ✅ TCP Stream Inspection &nbsp; ✅ SHA-256 Hash Integrity</p>
+            </div>
+
+            <div class="p-4 rounded-xl bg-parchment/70 border border-rule">
+              <p class="text-[11px] font-bold uppercase text-cocoaLight mb-1">Investigator's Notes Snippet</p>
+              <p class="font-mono text-xs text-cocoa whitespace-pre-wrap">${escapeHtml(notesSnippet)}</p>
+            </div>
+
+            <div class="no-print flex flex-wrap gap-2.5 pt-2">
+              <button onclick="downloadReportPNG()" class="px-4 py-2.5 rounded-xl bg-cocoa text-paper text-xs font-semibold">Download Report PNG</button>
+              <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-parchment border border-rule text-ink text-xs font-semibold">Print / Save PDF</button>
+              <button onclick="openLeaderboard()" class="px-4 py-2.5 rounded-xl bg-parchment border border-rule text-ink text-xs font-semibold">🏆 Leaderboard</button>
+              <button onclick="navigate('quick')" class="px-4 py-2.5 rounded-xl bg-desk text-paper text-xs font-semibold">Quick Cases</button>
+              <button onclick="startFreshCase()" class="px-4 py-2.5 rounded-xl border border-rule text-cocoa text-xs font-semibold">Replay Main Case</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    window.downloadReportPNG = () => {
+      playSound('tap');
+      const canvas = document.createElement('canvas');
+      canvas.width = 900; canvas.height = 540;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#F8F4EC'; ctx.fillRect(0, 0, 900, 540);
+      ctx.strokeStyle = '#4A3728'; ctx.lineWidth = 6; ctx.strokeRect(24, 24, 852, 492);
+      ctx.fillStyle = '#B46927'; ctx.font = 'bold 20px monospace'; ctx.fillText('CASE #CT-409 • OFFICIAL REPORT', 60, 86);
+      ctx.fillStyle = '#241C16'; ctx.font = 'bold 44px Georgia, serif'; ctx.fillText('CocoTrail — Case Closed', 60, 148);
+      const totalHints = Object.values(state.hintsUsedByLevel).reduce((a, b) => a + b, 0);
+      ctx.font = '24px sans-serif';
+      ctx.fillText(`Detective: ${state.detectiveName || 'Lead Investigator'}`, 60, 220);
+      ctx.fillText(`Rank: ${getRankBadge(totalHints)}`, 60, 265);
+      ctx.fillText(`Levels Completed: ${state.completedLevels.length}/5  |  Hints Used: ${totalHints}`, 60, 310);
+      ctx.fillText(`Date: ${getTodayString()}`, 60, 355);
+      ctx.strokeStyle = '#3D6B4C'; ctx.lineWidth = 4; ctx.strokeRect(610, 80, 210, 62);
+      ctx.fillStyle = '#3D6B4C'; ctx.font = 'bold 24px monospace'; ctx.fillText('CASE CLOSED', 632, 120);
+      const link = document.createElement('a');
+      link.download = 'CocoTrail-Case-Report.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    };
+
+    // ----- Quick Cases Generator -----
+    function seededRandom(seedStr) {
+      let h = 2166136261;
+      for (let i = 0; i < seedStr.length; i++) {
+        h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619);
+      }
+      return () => {
+        h += 0x6D2B79F5;
+        let t = Math.imul(h ^ (h >>> 15), 1 | h);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    window.generateQuickCase = (kind = 'surprise') => {
+      playSound('paper');
+      const rand = ui.quickMode === 'daily' ? seededRandom(getTodayString()) : Math.random;
+      const pick = arr => arr[Math.floor(rand() * arr.length)];
+      const names = ['kwame.a', 'ama.b', 'kojo.t', 'yaw.m', 'abena.s'];
+      const domains = ['cocoa-loglstics.com', 'port-ver1fy.net', 'kumasi-fr3ight.org'];
+      const chosenType = kind === 'surprise' ? pick(['header', 'log']) : kind;
+      if (chosenType === 'header') {
+        const spoof = `alerts@${pick(domains)}`;
+        ui.quickCase = {
+          type: 'header',
+          title: 'Quick Header Check',
+          prompt: 'Spot and submit the spoofed Reply-To address.',
+          evidence: `From: dispatch@cocoalogistics.com\nReply-To: ${spoof}\nSubject: Urgent Berth Swap`,
+          answer: spoof,
+          hint: 'Look closely at the Reply-To domain for swapped characters.'
+        };
+      } else {
+        const user = pick(names);
+        const ip = `197.251.${Math.floor(rand() * 200)}.${Math.floor(rand() * 240)}`;
+        ui.quickCase = {
+          type: 'log',
+          title: 'Quick Log Sweep',
+          prompt: 'Submit the username behind the unauthorized 02:17 EXPORT.',
+          evidence: `08:15 ama.b       10.12.0.5   LOGIN_OK\n02:17 ${user.padEnd(11)} ${ip}  EXPORT_MANIFEST\n09:01 yaw.m       10.12.0.9   VIEW_REPORT`,
+          answer: user,
+          hint: 'Scan the log line marked EXPORT_MANIFEST.'
+        };
+      }
+      ui.quickHintShown = false;
+      ui.quickFeedback = null;
+      render();
+    };
+
+    window.submitQuickAnswer = (e) => {
+      e.preventDefault();
+      const val = (document.getElementById('quick-ans')?.value || '').trim().toLowerCase();
+      if (!ui.quickCase) return;
+      if (val === ui.quickCase.answer.toLowerCase()) {
+        playSound('stamp'); setTimeout(() => playSound('chime'), 120);
+        state.bonusSolved += 1;
+        if (ui.quickMode === 'daily') {
+          const today = getTodayString();
+          if (state.lastDailySolvedDate !== today) {
+            state.dailyStreak += 1;
+            state.lastDailySolvedDate = today;
+          }
+          recordDailyCompletion();
+        }
+        ui.quickFeedback = { ok: true, msg: `Solved! Exact clue: ${ui.quickCase.answer}.` };
+        saveState();
+      } else {
+        playSound('thud');
+        ui.quickFeedback = { ok: false, msg: 'Not quite—check the artifact carefully or use the hint.' };
+      }
+      render();
+    };
+
+    function renderQuickCases() {
+      const qc = ui.quickCase;
+      return `
+        <div class="max-w-3xl mx-auto space-y-5 fade-in">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button onclick="navigate('home')" class="text-xs font-semibold text-cocoa">← Back to Desk</button>
+            <div class="flex gap-2">
+              <span class="px-3 py-1 rounded-full bg-amberStamp/15 text-amberStamp text-xs font-bold">Solved: ${state.bonusSolved}</span>
+              <span class="px-3 py-1 rounded-full bg-desk text-amber-200 text-xs font-bold">🔥 Streak: ${state.dailyStreak}</span>
+            </div>
+          </div>
+          <div class="paper-card rounded-3xl p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-serif font-bold text-2xl text-ink">Quick Cases</h2>
+                <p class="text-xs text-cocoaLight">${cloudEnabled ? `Detectives who cracked today's Daily Case: <strong>${dailyCommunityCount}</strong>` : 'Daily Case seeded by today\'s date'}</p>
+              </div>
+              <div class="inline-flex p-1 rounded-xl bg-parchment border border-rule">
+                <button onclick="ui.quickMode='daily'; generateQuickCase('surprise');" class="px-3 py-1 rounded-lg text-xs font-semibold ${ui.quickMode === 'daily' ? 'bg-cocoa text-paper' : ''}">Daily Case</button>
+                <button onclick="ui.quickMode='unlimited'; generateQuickCase('surprise');" class="px-3 py-1 rounded-lg text-xs font-semibold ${ui.quickMode === 'unlimited' ? 'bg-cocoa text-paper' : ''}">Unlimited</button>
+              </div>
+            </div>
+            ${qc ? `
+              <div class="p-4 rounded-xl bg-white border border-rule space-y-2">
+                <p class="text-xs font-mono uppercase text-amberStamp font-bold">${qc.title}</p>
+                <p class="text-sm text-cocoa">${qc.prompt}</p>
+                <pre class="p-3 rounded-lg bg-parchment font-mono text-xs whitespace-pre-wrap">${escapeHtml(qc.evidence)}</pre>
+              </div>
+              <form onsubmit="submitQuickAnswer(event)" class="flex gap-2">
+                <input id="quick-ans" type="text" placeholder="Enter clue..." class="flex-1 px-3 py-2.5 rounded-xl border border-rule bg-white font-mono text-sm" />
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-cocoa text-paper text-sm font-semibold">Check</button>
+              </form>
+              ${ui.quickHintShown ? `<p class="text-xs text-cocoa bg-parchment p-2.5 rounded-xl border border-rule"><strong>Hint:</strong> ${qc.hint}</p>` : `<button onclick="ui.quickHintShown=true; render();" class="text-xs font-semibold text-amberStamp underline">Show 1 gentle hint</button>`}
+              ${ui.quickFeedback ? `<div class="p-3 rounded-xl text-xs ${ui.quickFeedback.ok ? 'bg-sage/15 text-sage' : 'bg-crimson/10 text-crimson'}">${escapeHtml(ui.quickFeedback.msg)}</div>` : ''}
+            ` : ''}
+            <button onclick="ui.quickMode='unlimited'; generateQuickCase('surprise');" class="px-4 py-2 rounded-xl bg-parchment border border-rule text-xs font-semibold">Generate Another Case</button>
+          </div>
+        </div>`;
+    }
+
+    // Expose submit helpers globally for inline onclick handlers
+    window.submitLeaderboardScore = submitLeaderboardScore;
+
+    // ----- Boot -----
+    window.addEventListener('DOMContentLoaded', async () => {
+      updateSoundUI();
+      updateModeUI();
+      updatePinnedBadge();
+      if (state.gameMode === 'ctf') startCTFTimer();
+      LEVEL_5_REF_HASH = await computeSHA256(MANIFESTS.A);
+      render();
+      initFirebase();
+    });
+  </script>
+</body>
+</html>
